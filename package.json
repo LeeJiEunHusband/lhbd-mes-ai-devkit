@@ -1,0 +1,13 @@
+{
+  "name": "lhbd-mes-ai-devkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api-check": "node scripts/dev/openapi-api-check.mjs",
+    "dev:chrome-eval": "node scripts/dev/chrome-console-eval.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
