@@ -70,7 +70,7 @@
 
 - 当用户明确说明“只需要静态页面”“业务逻辑后续再补”“先画页面”时，优先完成页面结构和视觉还原，不主动扩大到接口联调、复杂表单校验、权限判断或真实业务闭环。
 - 静态页面仍要按真实业务页面标准开发：使用 Vue 3 + `<script setup lang="ts">`，声明清晰的展示模型类型，使用静态 Mock 数据渲染真实列表、状态、按钮和空值兜底。
-- 静态 Mock 数据要贴近设计稿和业务语义，字段命名尽量接近后续接口可能返回的数据；如果后续要联调，保留 `TableRow`、`FormState`、`SubmitPayload` 等分层入口，避免后面大改。
+- 静态 Mock 数据要贴近设计稿和业务语义，字段命名尽量接近后续接口可能返回的数据；如果后续要联调，保留 `TableRowView`、`FormView`、`SubmitReq` 等分层入口，避免后面大改。
 - 页面布局优先复用 `src/style/business-page.less` 的业务基座；单页面特有的列宽、状态色、行高、卡片间距等写在当前页面 `scoped style` 中。
 - 只给按钮和操作补轻量占位函数，例如 `console.log` 或打开静态弹窗；不要伪造真实新增、删除、审核、导出等业务结果。
 - 静态表格要先保证可读性和后续可替换性：列配置、状态字典、操作列、分页或滚动配置都集中在 `<script setup>` 中，不在模板里硬写复杂判断。
@@ -130,7 +130,7 @@ npm run dev:api-check -- --doc "Knife4j 地址" --sample --params "current=1&siz
 - 未取得用户提供的正确地址前，不得根据相似控制器、相似 path、同名 `operationId` 或“字段部分可用”自行选择替代接口，也不得据此更新 API 来源注释、接口类型或页面映射。
 - 索要正确地址时要列清楚已读取的注释地址、具体不匹配项，以及需要用户补充确认的接口用途，不能只笼统说明“接口不匹配”。
 - 必要时追加 `--sample` 获取真实数据，确认字段是否真的返回、字段值是否和 schema 一致。
-- 对比当前 `xxxApi.ts` 的参数类型、返回类型，以及页面的 `mapXxxApiDataToViewModel`、`buildXxxViewModelToRequestPayload` 或 `buildXxxRequestInputToRequestPayload`。
+- 对比当前 `xxxApi.ts` 控制器类型命名空间中的 `Req`、`Res`，以及页面 `xxxMapper.ts` 中对应的 `toXxxView`、`toXxxReq`；Mapper 方法名必须与其显式返回类型严格对应。
 - 先更新 API 类型声明和接口来源注释，再更新页面映射、表单回显和提交模型，避免页面直接依赖未声明字段。
 - 更新 `xxxApi.ts` 时同步记录去掉协议、IP、端口后的 Knife4j hash 路径，例如 `doc.html#/LHBD-MES-PLUGIN-BIZ/生产任务委托单/productionEntrustCreate`。
 - 搜索接口 path、字段名、字典名，确认是否有多个页面、弹窗或组件共用同一接口或同一字段。
@@ -151,56 +151,69 @@ npm run dev:api-check -- --doc "Knife4j 地址" --sample --params "current=1&siz
 
 - 新增或重构联调接口时，接口封装文件优先使用 `.ts`，例如 `xxxApi.ts`。
 - 旧 `.js` API 文件不要求一次性全量迁移；当某个模块进入新联调或重构时，再按模块改为 `.ts`。
-- `xxxApi.ts` 中每个联调接口都要声明参数类型和返回类型。
-- 类型使用 `export interface` 或 `export type`，API 方法签名显式标注参数类型和 `Promise` 返回类型。
-- 类型名称按接口职责命名，例如 `DemandSummaryPageParams`、`DemandSummaryPageRecord`、`DemandSummaryPageResult`、`DemandSummaryAddPayload`。
+- 一个后端控制器对应一个 API 文件、一个普通 API 对象和一个控制器类型命名空间，例如 `processLibraryApi.ts` 对应 `processLibraryApi` 与 `ProcessLibrary`。
+- 控制器类型集中声明在 `export declare namespace Xxx` 中；命名空间只是组织类型，不是数据层。
+- API 对象的方法按控制器动作简洁命名，例如 `page`、`detail`、`add`、`edit`、`delete`、`batchSave`，调用形式统一为 `xxxApi.page()`。
+- 每个 API 方法都要显式声明对应的 `Req` 参数类型和 `Promise<Res>` 返回类型；纯成功字符串可声明为 `Promise<string>`。
+- 不使用 API 类，也不同时公开独立函数和 API 对象两套调用方式；API 对象作为默认导出。
+- 同一页面调用多个后端控制器时，应分别使用各自的 API 文件、API 对象和类型命名空间，不因页面聚合而合并控制器边界。
 - 每个字段都要写简短中文注释，说明前端为什么需要它。
 - 类型声明字段必须是筛选后的字段，不全量复制后端实体。
-- 页面内仍可根据需要定义 `TableRow`、`FormState`、`SubmitPayload` 等 UI 层模型。
+- 页面展示与交互类型不放入控制器类型命名空间，应归入页面类型命名空间并使用 `XxxView` 命名。
 
 推荐写法：
 
 ```ts
-export interface DemandSummaryPageParams {
-	/** 当前页码，用于分页查询 */
-	current: number
-	/** 每页条数，用于分页查询 */
-	size: number
-	/** 产品名称/编码关键字，来自筛选区产品输入 */
-	productKeyword?: string
-	/** 订单状态字典值，来自状态下拉 */
-	itemStatus?: string
+export declare namespace DemandSummary {
+	interface PageReq {
+		/** 当前页码，来自分页状态 */
+		current: number
+		/** 每页条数，来自分页状态 */
+		size: number
+		/** 产品关键字，来自筛选区 */
+		productKeyword?: string
+	}
+
+	interface PageItemRes {
+		/** 明细 ID，用于行标识和后续操作 */
+		id: string
+		/** 需求汇总单号，用于列表转换 */
+		summaryNo: string
+		/** 明细状态值，用于状态转换和权限判断 */
+		itemStatus: string
+	}
+
+	interface PageRes {
+		/** 当前页后端记录 */
+		records: PageItemRes[]
+		/** 总条数 */
+		total: number
+		/** 每页条数 */
+		size: number
+		/** 当前页码 */
+		current: number
+		/** 总页数 */
+		pages: number
+	}
+
+	interface AddReq {
+		/** 产品 ID，来自新增表单 */
+		productId: string
+		/** 客户需求量，来自新增表单 */
+		demandQty: number
+	}
 }
 
-export interface DemandSummaryPageRecord {
-	/** 明细 ID，用作表格 rowKey 和后续详情/编辑入口 */
-	id: string
-	/** 需求汇总单号，用于列表展示 */
-	summaryNo: string
-	/** 产品名称，用于列表展示 */
-	productName: string
-	/** 客户需求量，用于列表展示和统计 */
-	demandQty: number
-	/** 明细状态值，用于状态样式和按钮判断 */
-	itemStatus: string
-	/** 明细状态文案，优先用于页面展示 */
-	itemStatusLabel: string
-	/** 是否允许下发，控制操作列按钮 */
-	dispatchEnabled: boolean
+const demandSummaryApi = {
+	page(req: DemandSummary.PageReq): Promise<DemandSummary.PageRes> {
+		return request.get('/biz/demand-summary/page', req)
+	},
+	add(req: DemandSummary.AddReq): Promise<string> {
+		return request.post('/biz/demand-summary/add', req)
+	}
 }
 
-export interface DemandSummaryPageResult {
-	/** 当前页记录 */
-	records: DemandSummaryPageRecord[]
-	/** 总条数 */
-	total: number
-	/** 每页条数 */
-	size: number
-	/** 当前页码 */
-	current: number
-	/** 总页数 */
-	pages: number
-}
+export default demandSummaryApi
 ```
 
 ## 浏览器运行时数据规则
@@ -222,98 +235,168 @@ npm run dev:chrome-eval -- --url "localhost:5174" --timeout 10000
 
 ## 数据分层规则
 
-数据统一分为 `ApiData → ViewModel → RequestPayload` 三层，不要混用。
+数据统一为 `Res → View → Req` 三层，不要混用。
 
-- `ApiData`：从后端接收的数据，包括分页、列表、详情、字典、树和统计等接口响应；只声明前端实际使用或明确需要保留的字段。
-- `ViewModel`：前端用于展示、交互和组件状态的数据；具体类型根据页面职责命名，不增加新的数据层。
-- `RequestPayload`：发给后端的数据，包括查询、提交、操作和批量请求参数；只包含当前接口实际需要的字段。
+- `Res`：统一请求层解包后的后端返回数据，包括分页、列表项、详情、字典、树和统计等响应；常见命名为 `PageRes`、`PageItemRes`、`DetailRes`。
+- `View`：页面用于展示、表单和交互的数据；根据页面职责命名为 `CardView`、`FormView`、`TableRowView` 等。
+- `Req`：发送给后端的查询、提交、操作和批量请求数据；常见命名为 `PageReq`、`AddReq`、`EditReq`、`BatchSaveReq`。
+- `Input`：多个 View，或 View 与页面上下文的聚合输入，不是第四个数据层。
 
-固定的数据转换关系：
+固定转换关系：
 
 ```text
-ApiData
-   ↓ mapXxxApiDataToViewModel
-ViewModel
-   ├─ 单个 ViewModel
-   │     ↓ buildXxxViewModelToRequestPayload
-   │  RequestPayload
-   │
-   └─ 多个 ViewModel
-         ↓ 聚合为 XxxRequestInput
-         ↓ buildXxxRequestInputToRequestPayload
-      RequestPayload
+API
+ ↓ xxxApi.xxx(req)
+Res
+ ↓ Mapper.toXxxView
+View
+ ├─ 单个 View
+ │   ↓ Mapper.toXxxReq
+ │  Req
+ │
+ └─ 多个 View 或额外上下文
+     ↓ XxxInput
+     ↓ Mapper.toXxxReq
+    Req
+
+Req
+ ↓ xxxApi.xxx(req)
+API
 ```
 
-- 是否需要 `XxxRequestInput` 在设计请求模型时确定，不得在运行时通过 ViewModel 数量动态选择构造路径。
-- `Xxx` 表示具体业务和请求用途，例如 `ProcessParameterBatchSave`、`DemandCreate`、`ProductionEntrustSubmit`。
-- 同一业务存在草稿、提交、审核等不同请求时，分别定义对应的 `Xxx` 和构造函数，不在一个函数中通过大量条件分支返回不同 payload。
+- 查询、详情等 API 方法接收对应 Req，并返回统一请求层解包后的 Res。
+- 页面负责串联 API 与 Mapper，例如先调用 `processLibraryApi.page(req)` 获取 Res，再调用 `processLibraryMapper.toCardListView(res)` 得到页面 View。
+- Mapper 只负责 `Res → View` 和 `View/Input → Req` 的纯数据转换，不能在 Mapper 内调用 API。
+- 写请求由 Mapper 构造 Req，再交给对应 API 方法发送；API 和 Mapper 都不是新的数据层。
+- 是否需要 `XxxInput` 在设计请求模型时确定，不得在运行时根据 View 数量动态切换构造路径。
+- `XxxInput` 主要引用或组合已有 View；页面上下文 ID 等请求必需信息不属于已有 View 时，可以作为有来源注释的明确字段。
+- `XxxInput` 不负责展示，不直接接收 Res，也不能包含未经确认的后端字段；一个请求只依赖单个 View 时不创建多余的 Input。
+- 字段筛选、格式转换和请求结构组装统一在 Mapper 中完成，不直接把整个 View 发送给后端。
+- 同一业务存在草稿、提交、审核等不同请求时，分别定义对应的 Req 和 Mapper 方法，不在一个方法中通过大量条件分支返回不同 Req。
 
-固定函数契约：
+集合 View 必须使用明确的集合类型名称，不能只依赖 `XxxView[]` 让调用方猜测结果含义：
 
 ```ts
-interface XxxApiData {}
-interface XxxViewModel {}
-interface XxxRequestPayload {}
+interface CardView {}
+type CardListView = CardView[]
 
-const mapXxxApiDataToViewModel = (apiData: XxxApiData): XxxViewModel => {
-	return {
-		// 后端响应转换为页面展示和交互数据
-	}
-}
-
-const buildXxxViewModelToRequestPayload = (viewModel: XxxViewModel): XxxRequestPayload => {
-	return {
-		// 单个 ViewModel 转换为后端请求参数
-	}
-}
+interface TableRowView {}
+type TableRowListView = TableRowView[]
 ```
 
-多个 ViewModel 构造同一个请求时，使用聚合输入对象：
+### API 组织方式
+
+- 一个后端控制器对应一个 `xxxApi.ts`、一个普通 API 对象和一个控制器类型命名空间。
+- 例如 `processLibraryApi.ts` 对应 `processLibraryApi` 与 `ProcessLibrary`，`processParamApi.ts` 对应 `processParamApi` 与 `ProcessParam`。
+- API 对象只负责发起请求，不负责页面字段转换；控制器命名空间只组织该控制器的 Req 和 Res，不构成数据层。
 
 ```ts
-interface FirstViewModel {}
-interface SecondViewModel {}
-interface XxxRequestPayload {}
-
-interface XxxRequestInput {
-	first: FirstViewModel
-	second: SecondViewModel
+export declare namespace ProcessLibrary {
+	interface PageReq {}
+	interface PageItemRes {}
+	interface PageRes {}
+	interface AddReq {}
+	interface EditReq {}
+	type DeleteReq = Array<{ id: string }>
 }
 
-const buildXxxRequestInputToRequestPayload = (input: XxxRequestInput): XxxRequestPayload => {
-	return {
-		// 多个 ViewModel 聚合后转换为后端请求参数
+export declare namespace ProcessParam {
+	interface DetailReq {}
+	interface ItemRes {}
+	interface DetailRes {}
+	interface BatchSaveItemReq {}
+	interface BatchSaveReq {}
+}
+
+const processLibraryApi = {
+	page(req: ProcessLibrary.PageReq): Promise<ProcessLibrary.PageRes> {
+		return request.get('/biz/pr/process/page', req)
+	},
+	add(req: ProcessLibrary.AddReq): Promise<string> {
+		return request.post('/biz/pr/process/add', req)
 	}
 }
+
+export default processLibraryApi
 ```
 
-- `XxxRequestInput` 只是多个 ViewModel 的聚合输入结构，不是第四个数据层。
-- `XxxRequestInput` 主要引用或组合已有 ViewModel；如果页面上下文 ID 等请求必需信息不属于已有 ViewModel，可以作为明确的上下文字段并用注释说明来源。它不负责展示，不直接接收 ApiData，也不能包含未经确认的后端字段，不为上下文字段新增数据层。
-- 一个请求只依赖单个 ViewModel 时，不创建多余的 `XxxRequestInput`；多个 ViewModel 不使用大量位置参数传递。
-- 字段筛选、格式转换和请求结构组装统一在 `buildXxxViewModelToRequestPayload` 或 `buildXxxRequestInputToRequestPayload` 中完成，不直接把整个 ViewModel 发送给后端。
+### 页面 Mapper 组织方式
 
-ViewModel 根据 Ant Design Vue 和后台管理系统常见场景使用具体类型：
+- 一个存在多种响应、表单或请求转换的复杂页面建立一个 `xxxMapper.ts` 和一个普通 Mapper 对象；简单页面没有转换需求时不机械创建 Mapper。
+- 页面 View 与 Mapper Input 统一放入页面类型命名空间，例如 `ProcessLibraryPage`；页面类型命名空间不是数据层。
+- Mapper 方法名固定为 `to + 显式返回类型名`，返回类型后缀不得省略。
+- 不使用函数重载判断输入类型，不在 Mapper 内增加 `page`、`config` 等子分组。
 
-- 内容展示：`TableRow`、`ListItem`、`CardItem`、`DetailView`、`DescriptionItem`、`StatisticItem`。
-- 树与导航：`TreeNode`、`TreeSelectOption`、`MenuItem`、`TabItem`、`BreadcrumbItem`、`StepItem`、`TimelineItem`。
-- 表单与筛选：`FormState`、`FilterState`、`SearchState`、`DateRangeValue`、`UploadFileItem`。
-- 选项数据：`SelectOption`、`CascaderOption`、`CheckboxOption`、`RadioOption`、`TransferItem`。
-- 集合交互：`PaginationState`、`SortState`、`FilterCondition`、`SelectionState`、`ExpandedState`。
-- 页面交互：`ModalState`、`DrawerState`、`LoadingState`、`EmptyState`。
-- 状态与可视化：`StatusView`、`TagView`、`ProgressView`、`CalendarEvent`、`ChartSeries`、`ChartDataPoint`。
+```ts
+export declare namespace ProcessLibraryPage {
+	interface CardView {}
+	type CardListView = CardView[]
 
-以上类型只是 ViewModel 的具体结构，不构成额外数据层，也不要求每个页面全部声明。
+	interface ConfigFormItemView {}
+	interface ConfigFormView {
+		items: ConfigFormItemView[]
+	}
 
-- 涉及字段改名、格式化、状态翻译、空值兜底或结构变化时，必须通过 `mapXxxApiDataToViewModel` 建立转换边界。
-- 详情和编辑回显应由 ApiData 转换为对应 ViewModel，不得从已格式化的展示文案反推后端字段。
-- `raw` 不是独立数据层，只是 ViewModel 可选保存的 ApiData 引用；仅保留已确认用于详情、编辑、权限判断或后续操作的字段，并注释具体用途。
-- 简单结构完全一致且不存在转换需求时允许直接使用，不为形式完整机械创建空类型或空映射函数。
+	interface ConfigSaveInput {
+		/** 当前工序 ID，来自页面选中的卡片 */
+		processId: string
+		form: ConfigFormView
+	}
+}
+
+const processLibraryMapper = {
+	toCardListView(
+		res: ProcessLibrary.PageRes
+	): ProcessLibraryPage.CardListView {
+		return res.records.map(item => ({
+			// PageItemRes 转换为 CardView
+		}))
+	},
+
+	toConfigFormView(
+		res: ProcessParam.DetailRes
+	): ProcessLibraryPage.ConfigFormView {
+		return {
+			// DetailRes 转换为配置表单 View
+		}
+	},
+
+	toBatchSaveReq(
+		input: ProcessLibraryPage.ConfigSaveInput
+	): ProcessParam.BatchSaveReq {
+		return {
+			// 配置表单 View 与工序上下文转换为批量保存 Req
+		}
+	}
+}
+
+export default processLibraryMapper
+```
+
+Mapper 方法名与返回类型必须严格对应：
+
+```text
+CardView         → toCardView
+CardListView     → toCardListView
+ConfigFormView   → toConfigFormView
+TableRowListView → toTableRowListView
+AddReq           → toAddReq
+BatchSaveReq     → toBatchSaveReq
+```
+
+- 不使用 `toCards`、`toConfigForm` 等省略类型后缀的名称，也不使用含义模糊的 `convertData`、`transformData`、`handleData`。
+- Mapper 只做纯数据转换：不发请求，不读写 Vue 响应式状态，不控制弹窗、路由和 loading，不显示消息，不保存可变状态。
+- Mapper 不修改传入数据；相同输入必须得到相同输出，便于单独阅读、复用和测试。
+- 涉及字段改名、格式化、状态翻译、空值兜底或结构变化时，必须通过对应 Mapper 方法建立转换边界。
+- 详情和编辑回显应由 Res 转换为对应 View，不得从已格式化的展示文案反推后端字段。
+- `raw` 不是独立数据层，只是 View 可选保存的 Res 字段引用；仅保留已确认用于详情、编辑、权限判断或后续操作的字段，不保存完整后端实体，并注释具体用途。
+- 简单结构完全一致且不存在转换需求时允许直接使用，不为形式完整机械创建空类型或空 Mapper 方法。
 - 本规则约束后续新增和进入重构范围的代码，不要求现有页面一次性批量重命名。
 
 ## 字段不一致处理
 
 - 接口字段缺失时，页面展示使用安全兜底，例如 `/`、空数组、禁用按钮或空状态。
-- 接口字段多余时，先保留在 `raw`，不要为了“干净”过早丢弃。
+- 接口字段多余时，只将已确认用于详情、编辑、权限判断或后续操作的 Res 字段保留在 `raw`，不要保存完整后端实体。
 - 字段含义不明确时，不要猜业务语义；在代码注释中说明当前兜底依据。
 - 同一业务字段如果接口文档和 sample 不一致，优先保证页面不崩溃，再等待后端确认。
 - 权限类按钮优先使用接口返回的布尔字段，例如 `editEnabled`、`deleteEnabled`、`dispatchEnabled`。

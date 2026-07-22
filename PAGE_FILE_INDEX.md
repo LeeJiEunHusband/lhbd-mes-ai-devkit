@@ -5,8 +5,10 @@
 ```text
 src/
 ├─ components/
-│  └─ BusinessConfirmDialog/
-│     └─ index.vue                    # 业务操作确认弹窗
+│  ├─ BusinessConfirmDialog/
+│  │  └─ index.vue                    # 业务操作确认弹窗
+│  └─ BusinessTableTooltip/
+│     └─ index.vue                    # 表格单行省略与浅色完整文字提示
 ├─ views/
 │  ├─ order/                          # 订单管理
 │  │  ├─ productionOrder/             # 生产委托
@@ -15,17 +17,27 @@ src/
 │  │  └─ demandSummary/               # 需求汇总
 │  │     ├─ index.vue                 # 页面入口
 │  │     ├─ DemandCreateModal.vue     # 新增需求弹窗
+│  │     ├─ demandSummaryMapper.ts    # 新增/编辑弹窗 Res、View、Req 纯转换
 │  │     └─ DemandDispatchModal.vue   # 需求下发弹窗
 │  ├─ production/                     # 生产计划
 │  │  └─ entrust/                     # 生产委托
 │  │     └─ index.vue                 # 页面入口
-│  └─ process/                        # 工序管理
+│  └─ process/                        # 工艺管理
+│     ├─ productProcessList/          # 产品工艺清单
+│     │  ├─ index.vue                 # 清单页面入口
+│     │  ├─ create/
+│     │  │  └─ index.vue             # 新建产品工艺页面
+│     │  ├─ ProcessModelingWorkspace.vue # 工艺拖拽建模工作区
+│     │  └─ productProcessCreateModel.ts # 新建页 Mock View 与工序模型
 │     └─ processLibrary/              # 工序库
 │        ├─ index.vue                 # 页面入口
-│        └─ ProcessCreateModal.vue    # 新增工序弹窗
+│        ├─ ProcessCreateModal.vue    # 新增/编辑工序弹窗
+│        ├─ ProcessParameterConfigModal.vue # 工序参数配置弹窗
+│        └─ processLibraryMapper.ts   # 页面 Res、View、Req 纯转换
 ├─ api/
 │  ├─ process/                         # 工序管理接口
-│  │  └─ processLibraryApi.ts          # 工序库分页及维护接口
+│  │  ├─ processLibraryApi.ts          # 工序库控制器接口
+│  │  └─ processParamApi.ts            # 工序参数配置控制器接口
 │  └─ order/
 │     ├─ productionOrderApi.ts        # 订单管理生产委托接口
 │     └─ demandSummaryApi.ts          # 需求汇总接口
